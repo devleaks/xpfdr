@@ -81,6 +81,7 @@ CHANGELOG
 2.1.5 20-OCT-2026 Code cleanup, blackened
 2.1.6 11-OCT-2026 Code cleanup
 2.1.7 26-NOV-2026 Code cleanup, prepare regression for Kalman?
+2.1.8 27-NOV-2026 Added reset after FDR terminates
 
 """
 
@@ -133,8 +134,8 @@ SCRIPT_NAME = os.path.basename(__file__)
 
 # Script meta
 NAME = "FDR"
-VERSION = "2.1.7"
-DESCRIPTION = "Flight Data Recordder"
+VERSION = "2.1.8"
+DESCRIPTION = "Flight Dataref Recorder"
 
 # Script UI
 FDR_MENU = "Start or stop FDR"
@@ -807,9 +808,10 @@ class AirbusFlightPhase:
             return True
         if self.alarm_time is None:
             return False
-        if (datetime.now(tz=timezone.utc) - self.alarm_time).total_seconds() > AirbusFlightPhase.ALARM_DURATION:
+        how_long_ago = (datetime.now(tz=timezone.utc) - self.alarm_time).total_seconds()
+        if how_long_ago > AirbusFlightPhase.ALARM_DURATION:
             self.alarm_time = None
-            self.debug("check_alarm: cleared")
+            self.debug(f"check_alarm: cleared ({round(how_long_ago, 1)}s/{AirbusFlightPhase.ALARM_DURATION}s)")
             self.set_frequency()
             return False
         return True
@@ -2345,6 +2347,13 @@ class PythonInterface:
             self.file = None
             self.debug("close_fdr_file: file closed", force=True)
 
+    def reset(self):
+        self.chocks_removed = None
+        self.oooi = {i: None for i in range(len(OOOI))}
+        self.oooi_notes = {i: None for i in range(len(OOOI))}
+        self.start_time = None
+        self.last_stop = None
+
     def start_situation(self):
         if self.file is None:
             return
@@ -2525,6 +2534,7 @@ class PythonInterface:
                 self.manual = manual
             manually = " manually" if self.manual else ""
             self.debug(f"stop_recording: stopped{manually} at {self.simulator_zulu_datetime}")
+            self.reset()
 
     #
     # NAVAIDS
