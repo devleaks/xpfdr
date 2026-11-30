@@ -1,3 +1,6 @@
+CHANGELOG
+
+2.1.9 30-NOV-2026 Fixed issue on loading non existant preferences
 2.1.8 27-NOV-2026 Added reset after FDR terminates
 2.1.7 26-NOV-2026 Code cleanup, prepare regression for Kalman?
 2.1.6 11-OCT-2026 Code cleanup

@@ -50,39 +50,6 @@ COMM, start recording on 2026-10-12T19:02:39+02:00 (sim time=2026-10-12T10:58:41
 *By convention*, line before above contains units
 (Last comment before contains start of log information.)
 
-CHANGELOG
-
-1.0.0 07-SEP-2026 Initial reelase
-1.1.0 07-SEP-2026 Adjusted callbacks expression to use RPN rather than python eval of lambda expression (too dangerous for production release)
-1.2.0 08-SEP-2026 Added python slice() dataref array range parsing like [:-6] and index list like [1,3,5]
-1.2.1 08-SEP-2026 Added option to change auto stop timeout (default to 10 minutes)
-1.3.0 08-SEP-2026 Added Airbus ECAM flight phase detection on ToLiss Airbus aircrafts.
-1.4.0 14-SEP-2026 Added navaid log
-1.5.0 15-SEP-2026 Register command executions
-1.5.1 15-SEP-2026 Display command execution on map
-1.5.2 15-SEP-2026 Added ground speed and altitude AGL to defaults
-1.5.3 15-SEP-2026 Maintenance release, code cleanup
-1.6.0 20-SEP-2026 First distribuable release with viewer
-1.6.1 21-SEP-2026 Drop support to generate older file, generate A or I
-1.7.0 23-SEP-2026 Allow for chart specification in FDRData
-1.8.0 25-SEP-2026 Start and stop FDR on Airbus logic
-1.8.2 27-SEP-2026 (Re-)Enabled TOML formatted preferences if Yml cannot load
-1.8.3 27-SEP-2026 Cleanup, code more robus
-1.8.4 01-OCT-2026 More robust pref loading
-1.8.5 01-OCT-2026 Logging if manual or automatic start
-2.0.0 13-OCT-2026 First release
-2.0.1 14-OCT-2026 Refactor command logging
-2.0.2 14-OCT-2026 Now also accept dataref in simpler form (just the dataref)
-2.1.0 13-OCT-2026 First "public" release, added abnormal airbus phase changes (case by case)
-2.1.1 16-OCT-2026 Better control of manual start/stop
-2.1.2 16-OCT-2026 Fixed aircraft delayed loading
-2.1.3 16-OCT-2026 Added global phase status reporting in case of abnormal phase changes
-2.1.4 16-OCT-2026 For airbus: Detect caution/warning and increase sampling rate during crisis up to 60 seconds after
-2.1.5 20-OCT-2026 Code cleanup, blackened
-2.1.6 11-OCT-2026 Code cleanup
-2.1.7 26-NOV-2026 Code cleanup, prepare regression for Kalman?
-2.1.8 27-NOV-2026 Added reset after FDR terminates
-
 """
 
 import os
@@ -1973,13 +1940,13 @@ class PythonInterface:
 
     def soft_reset(self):
         # called when aircraft loaded after plugin
-        ctl = ""
+        # only loads aircraft preference if any
+        ctl = " (no op)"
         if not self.aircraft_loaded:
-            self.load_acf_preferences()
-            ctl = " (loaded)"
-        else:
-            ctl = " (installed)"
-        self.install_preferences(newprefs=self.prefs)  # no need to restart, they haven't changed
+            if self.load_acf_preferences():
+                ctl = " (loaded)"
+            if self.install_preferences(newprefs=self.prefs):  # no need to restart, they haven't changed
+                ctl = " (loaded and installed)" if ctl == " (loaded)" else " (installed)"
         self.debug(f"soft_reset: completed{ctl}", force=True)
 
     def reset_fdr(self) -> bool:
@@ -2012,6 +1979,7 @@ class PythonInterface:
                 acfdir = os.path.join(xp.getSystemPath(), acfpath)
                 acffile = os.path.join(os.path.dirname(acfdir), FDR_PREFERENCE_FILE)
                 if not os.path.exists(acffile):  # try aircraft-specific pref
+                    self.last_acf = acfpath  # no preference loaded but we need to record it
                     self.debug("load_acf_preferences: no aircraft preference file " + (acffile if SHOW_TRACE else ""))
                     return False
                 else:
